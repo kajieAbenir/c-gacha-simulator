@@ -1,75 +1,115 @@
-// everything.
+// include section. define all inclusions.
 #include <stdio.h>
-
-// includes getch()
-#include <conio.h>
-
-// includes srand() function and NULL pointer
 #include <stdlib.h>
-
-//  includes time() [check srand() implementation]
 #include <time.h>
-#include <stdbool.h>
 
-// includes sleep() and usleep()
+#define MAX_PULLS 100
+#define MAX_NAME_LEN 32
+#define NAME_LEN 32
 
-// usleep() = 1/1M seconds 
-// e.g. usleep(1000000) = 1 second sleep
+// structs for game configuration, state, pull results, statistics, and history.
+typedef struct
+{
+	int pityCounter;
+	int softPityThreshold;
+	int hardPityThreshold;
+	double fiveStarRate;
+	double fourStarRate;
+} GameConfig;
 
-// sleep() = regular seconds
-// e.g. sleep(5) = 5 seconds
-#include <unistd.h>
+typedef struct
+{
+	int totalPulls;
+	int pityCounter;
+	GameConfig config;
+} GameState;
 
-// for string manipulation (strcpy, strcat, etc.)
-#include <string.h>
+typedef struct
+{
+	char name[MAX_NAME_LEN];
+	int rarity;
+} PullResult;
 
-/*
-	prototype area. required, since we're putting int main() first before the functions.
-*/
+typedef struct
+{
+	double fiveStarRate;
+	double fourStarRate;
+	double commonRate;
+} Stats;
 
-// void welcomeScreen();
-// bool inputVerify(int pullChoice);
-// bool checkIfExit(int pullChoice);
-// void resultGenerator(int pullAmt);
-// void checkTotalPulls(int fiveStar, int fourStar, int totalPulls);
-
-// global variables.
-int totalFourStar = 0;
-int totalFiveStar = 0;
-int totalPulls = 0;
-
-typedef struct {
-    char fiveStars[MAX_PULLS][MAX_NAME_LEN];
-    char fourStars[MAX_PULLS][MAX_NAME_LEN];
-    int fiveStarCount;
-    int fourStarCount;
-    int commonCount;
+typedef struct
+{
+	char fiveStars[MAX_PULLS][MAX_NAME_LEN];
+	char fourStars[MAX_PULLS][MAX_NAME_LEN];
+	int fiveStarCount;
+	int fourStarCount;
+	int commonCount;
 } GameHistory;
 
-typedef struct {
-    GameHistory fgo;
-    GameHistory hsr;
-    GameHistory genshin;
+typedef struct
+{
+	GameHistory fgo;
+	GameHistory hsr;
+	GameHistory genshin;
 } PullHistory;
 
-// struct idea: create new alias nalang e.g. pullHistoryStruct as FGO ganon?
-// cus that would theoretically create new copy of that struct maybe.
+// function prototypes for the main program flow and game logic.
+
+void welcomeScreen(void);
+
+void retrievePullHistory(void);
+
+void init_rng(unsigned int seed);
+
+void load_game_config(GameConfig *cfg, const char *file_or_id);
+
+PullResult pull_once(GameState *state, GameConfig *cfg);
+void pull_n(GameState *state, GameConfig *cfg, int n, PullResult results[]);
+
+int roll_rarity(GameState *state, GameConfig *cfg);
+
+double apply_soft_pity(GameState *state, GameConfig *cfg, double base_rate);
+
+void save_history(GameHistory *hist, const char *filename);
+void load_history(GameHistory *hist, const char *filename);
+void summarize_session(GameHistory *hist);
+
+void compute_empirical_rates(GameHistory *hist, Stats *out);
+
+int prompt_game_choice();
+int prompt_pull_amount();
+
+char *random_choice_from_pool(char pool[][NAME_LEN], int pool_size);
+
+void seed_from_time_or_user(unsigned int *seed);
 
 /*
 	main. directs to welcomeScreen().
 */
-int main(int argc, char const *argv[]) {
+int main(int argc, char const *argv[])
+{
+	(void)argc;
+	(void)argv;
+
 	// goes to welcome screen.
 	welcomeScreen();
-	
+
 	// if user inputs 0 in welcomeScreen, it will exit program (return 0).
-    return 0;
+	return 0;
 }
 
-/* 
-	welcome screen.
+void retrievePullHistory(void)
+{
+	// Placeholder for retrieving pull history logic.
+	printf("Retrieving pull history...\n");
+	// Implement the logic to retrieve and display pull history here.
+}
+
+/*
+	welcome screen. welcome.
 */
-void welcomeScreen() {
+void welcomeScreen(void)
+{
 	int gameChoice = 0;
 
 	printf("\tC-Based Gacha Simulator\n");
@@ -79,14 +119,13 @@ void welcomeScreen() {
 	printf("1 - fate/grand order\n");
 	printf("2 - Honkai: Star Rail\n");
 	printf("3 - Genshin Impact\n\n");
-	printf("100 - Check pull history\n\n")
+	printf("100 - Check pull history\n\n");
 	printf("****************************************\n\n");
 	printf(">> ");
 
-	scanf("%d",&gameChoice);
+	scanf("%d", &gameChoice);
 
 	// verify what game.
-
 	if (gameChoice == 0)
 	{
 		// return to int main()
@@ -96,7 +135,11 @@ void welcomeScreen() {
 	{
 		/* code */
 	}
-	else if (condition)
+	else if (gameChoice == 2)
+	{
+		/* code */
+	}
+	else if (gameChoice == 3)
 	{
 		/* code */
 	}
@@ -113,11 +156,156 @@ void welcomeScreen() {
 	}
 }
 
-// to be added. local saving history with txt file?
-void retrievePullHistory(){
-	for (i = 0; i < sizeof(pullHistoryStruct); i++)
+// Initialization & config
+
+void init_rng(unsigned int seed)
+{
+	if (seed == 0)
 	{
-		/* code */
+		srand(time(NULL));
 	}
+	else
+	{
+		srand(seed);
+	}
+};
+
+void load_game_config(GameConfig *cfg, const char *file_or_id);
+
+// Pull execution (centralized)
+/*
+	- Ask `roll_rarity()` for the rarity.
+	- Fill a PullResult.
+	- Update pity.
+	- Increment total pulls.
+	- Return the result.
+*/
+PullResult pull_once(GameState *state, GameConfig *cfg) 
+{
+		PullResult result = {"", 0};
+
+    result.rarity = roll_rarity(state, cfg);
+
+    if (result.rarity == 5)
+    {
+        snprintf(result.name, MAX_NAME_LEN, "Five-Star");
+        state->pityCounter = 0;
+    }
+    else
+    {
+        snprintf(result.name, MAX_NAME_LEN, "Common Item");
+        state->pityCounter++;
+    }
+
+    state->totalPulls++;
+
+    return result;
+};
+
+void pull_n(GameState *state, GameConfig *cfg, int n, PullResult results[])
+{
+		if (n < 1)
+    {
+        return;
+    }
+
+    if (n > MAX_PULLS)
+    {
+        n = MAX_PULLS;
+    }
+
+    for (int i = 0; i < n; i++)
+    {
+        results[i] = pull_once(state, cfg);
+    }
+};
+
+// Probability & pity logic (centralized, pluggable)
+
+int roll_rarity(GameState *state, GameConfig *cfg)
+{
+	double roll = (double)rand() / ((double)RAND_MAX + 1.0);
+
+	if (state->pityCounter + 1 >= cfg->hardPityThreshold)
+	{
+		return 5;
+	}
+
+	if (roll < cfg->fiveStarRate)
+	{
+		return 5;
+	}
+
+	if (roll < cfg->fiveStarRate + cfg->fourStarRate)
+	{
+		return 4;
+	}
+
+	return 3;
+};
+
+double apply_soft_pity(GameState *state, GameConfig *cfg, double base_rate);
+
+// Recording & history
+
+void record_pull(GameHistory *hist, PullResult *res) 
+{
+	if (res->rarity == 5 && hist->fiveStarCount < MAX_PULLS)
+    {
+        snprintf(
+            hist->fiveStars[hist->fiveStarCount],
+            MAX_NAME_LEN,
+            "%s",
+            res->name
+        );
+        hist->fiveStarCount++;
+    }
+    else if (res->rarity == 4 && hist->fourStarCount < MAX_PULLS)
+    {
+        snprintf(
+            hist->fourStars[hist->fourStarCount],
+            MAX_NAME_LEN,
+            "%s",
+            res->name
+        );
+        hist->fourStarCount++;
+    }
+    else if (res->rarity == 3)
+    {
+        hist->commonCount++;
+    }
+};
+
+void save_history(GameHistory *hist, const char *filename);
+
+void load_history(GameHistory *hist, const char *filename);
+
+// Reporting & stats
+
+void summarize_session(GameHistory *hist);
+
+void compute_empirical_rates(GameHistory *hist, Stats *out);
+
+// UI / input
+
+int prompt_game_choice();
+
+int prompt_pull_amount();
+
+// Utilities
+
+char *random_choice_from_pool(char pool[][NAME_LEN], int pool_size) {
 	
-}
+};
+
+void seed_from_time_or_user(unsigned int *seed)
+{
+	if (seed == NULL)
+	{
+		srand(time(NULL));
+	}
+	else
+	{
+		srand(*seed);
+	}
+};

@@ -1,0 +1,25 @@
+RNG, reproducibility, and testing
+- Use srand(seed) and rand() for simple cases. For better distribution use uint32_t xorshift or mt19937 if you add a small RNG implementation.
+- Allow a seed argument so users can reproduce runs: init_rng(seed); if seed is 0, use time(NULL).
+- Add a bulk-sim mode to run e.g., 1,000,000 pulls and verify empirical rates against expected probabilities.
+
+Persistence and history format
+- CSV is simplest: timestamp,game,global_index,rarity,item.
+- JSON is more flexible for nested data and pity counters.
+- Save both session history and current GameState (pity counters) so users can resume.
+
+Practical tips and next steps
+- Start small: implement one game with the centralized engine and a simple config struct. Verify rates with bulk sims.
+
+- Make functions generic: pass GameConfig* and GameState* to all core functions so they work for any game.
+
+- Avoid conio.h: use scanf, fgets, or termios for single-key input on POSIX. For JDoodle stick to line-based input.
+
+- Write tests: small test harness that seeds RNG and asserts expected counts after many pulls.
+
+- Refactor iteratively: once one game works, add a second by only adding a GameConfig instance and a GameHistory entry.
+
+If you want, I can now:
+
+- Sketch a minimal working example of the centralized pull_once + config for one game, or
+- Convert your current code into the simplified struct layout and show how record_pull and save_history would look.

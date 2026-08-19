@@ -8,8 +8,8 @@
       "args": [],
       "stopAtEntry": false,
       "externalConsole": true,
-      "cwd": "e:/CODING FOLDER/github repo/c-gacha-simulator",
-      "program": "e:/CODING FOLDER/github repo/c-gacha-simulator/build/Debug/outDebug",
+      "cwd": "g:/CODING FOLDER/github repo/c-gacha-simulator-2026",
+      "program": "g:/CODING FOLDER/github repo/c-gacha-simulator-2026/build/Debug/outDebug",
       "MIMode": "gdb",
       "miDebuggerPath": "gdb",
       "setupCommands": [
